@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Smart Cooking Plan · Smart Mess Planner{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Smart Cooking Plan</h1>
+    <p>Recommended quantity to cook = Average eaten (same item, same weekday) × 1.10 (10% safety buffer).</p>
+  </div>
+  <a href="{{ url_for('api_export_txt') }}" class="btn btn-light">📄 Export Text Report</a>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-box c-coral">
+    <div class="stat-label">Actual Waste (28d)</div>
+    <div class="stat-num">{{ savings.actual_waste_kg }} kg</div>
+  </div>
+  <div class="stat-box c-sky">
+    <div class="stat-label">Plan Est. Waste</div>
+    <div class="stat-num">{{ savings.plan_waste_kg }} kg</div>
+  </div>
+  <div class="stat-box c-mint">
+    <div class="stat-label">Food Saved</div>
+    <div class="stat-num">{{ savings.saved_kg }} kg</div>
+  </div>
+  <div class="stat-box c-yellow">
+    <div class="stat-label">Money Saved</div>
+    <div class="stat-num">₹{{ savings.saved_money | indian }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="{{ url_for('plan_page') }}" class="filter-row">
+    <div class="field">
+      <label for="date">Choose Target Date</label>
+      <input type="date" id="date" name="date" value="{{ plan.target_date }}" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Generate Cooking Plan</button>
+    <span style="margin-left:auto; font-weight:800;">
+      Day: {{ plan.weekday }}
+      {% if plan.is_weekend %}
+      <span class="badge badge-bad">Weekend Dip Expected</span>
+      {% else %}
+      <span class="badge badge-ok">Weekday</span>
+      {% endif %}
+    </span>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Recommended Quantities for {{ plan.weekday }} ({{ plan.target_date }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Dish</th>
+          <th>Meal</th>
+          <th>Avg. Eaten (kg)</th>
+          <th>Recommended Cook (× 1.10)</th>
+          <th>Data Basis</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in plan.rows %}
+        <tr>
+          <td><strong>{{ row.name }}</strong></td>
+          <td><span class="badge badge-blue">{{ row.meal_slot }}</span></td>
+          <td>{{ row.avg_eaten_kg }} kg</td>
+          <td><strong style="font-size:15px;">{{ row.recommended_cook_kg }} kg</strong></td>
+          <td>{{ row.source }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

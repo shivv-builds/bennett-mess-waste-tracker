@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Mess Menu · Bennett Mess Waste Tracker{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Bennett Mess Menu &amp; Dish Stats</h1>
+    <p>Add mess dishes and see how much food each dish wastes.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Add New Dish</h2>
+  {% if error %}
+  <div class="error-box">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="{{ url_for('menu_page') }}" class="filter-row">
+    <div class="field" style="flex:1; min-width:200px;">
+      <label for="name">Dish Name</label>
+      <input type="text" id="name" name="name" placeholder="e.g., Masala Dosa" required>
+    </div>
+    <div class="field">
+      <label for="meal_slot">Meal</label>
+      <select id="meal_slot" name="meal_slot" required>
+        {% for s in meal_slots %}
+        <option value="{{ s }}">{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="cost_per_kg">Cost per kg (₹)</label>
+      <input type="number" id="cost_per_kg" name="cost_per_kg" min="10" step="1" value="90" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Add Dish</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>All Dishes</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Dish Name</th>
+          <th>Meal</th>
+          <th>Cost / kg</th>
+          <th>Total Cooked</th>
+          <th>Total Wasted</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td><strong>{{ item.name }}</strong></td>
+          <td><span class="badge badge-blue">{{ item.meal_slot }}</span></td>
+          <td>₹{{ item.cost_per_kg }}</td>
+          <td>{{ item.total_cooked }} kg</td>
+          <td>{{ item.total_wasted }} kg</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

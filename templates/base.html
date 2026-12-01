@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Bennett University Mess Waste Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  <script>
+    if (localStorage.getItem("bu_mess_theme") === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
+  </script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand">
+        <img src="{{ url_for('static', filename='img/thali_pixel.gif') }}" alt="Pixel Food Tray" class="brand-gif">
+        <div>
+          <div class="brand-name">Smart Mess Planner</div>
+          <div class="brand-tag">Gobble Ground &amp; First Floor</div>
+        </div>
+      </div>
+      <div class="nav-right">
+        <nav class="nav-links" aria-label="Main Menu">
+          <a href="{{ url_for('dashboard_page') }}" class="{% if active_page == 'dashboard' %}active{% endif %}">Home</a>
+          <a href="{{ url_for('log_page') }}" class="{% if active_page == 'log' %}active{% endif %}">Add Log</a>
+          <a href="{{ url_for('plan_page') }}" class="{% if active_page == 'plan' %}active{% endif %}">Cooking Plan</a>
+          <a href="{{ url_for('opt_out_page') }}" class="{% if active_page == 'opt_out' %}active{% endif %}">Opt-Out</a>
+          <a href="{{ url_for('menu_page') }}" class="{% if active_page == 'menu' %}active{% endif %}">Menu</a>
+        </nav>
+        <button type="button" id="themeToggle" class="theme-btn">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    Bennett University Mess Food Wastage Tracker · Project by Shivansh and Dhani
+  </footer>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("themeToggle");
+      function sync() {
+        btn.textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀️ Light" : "🌙 Dark";
+      }
+      sync();
+      btn.addEventListener("click", () => {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        if (isDark) {
+          document.documentElement.removeAttribute("data-theme");
+          localStorage.setItem("bu_mess_theme", "light");
+        } else {
+          document.documentElement.setAttribute("data-theme", "dark");
+          localStorage.setItem("bu_mess_theme", "dark");
+        }
+        sync();
+        window.dispatchEvent(new Event("resize"));
+      });
+    })();
+  </script>
+</body>
+</html>

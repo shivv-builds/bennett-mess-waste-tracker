@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Meal Opt-Out · Bennett Mess Waste Tracker{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Student Meal Opt-Out</h1>
+    <p>Tell the mess in advance if you are skipping a meal so they cook less food.</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2>Skip a Meal</h2>
+    {% if error %}
+    <div class="error-box">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="{{ url_for('opt_out_page') }}">
+      <div class="field" style="margin-bottom:10px;">
+        <label for="student_roll">Bennett Roll Number</label>
+        <input type="text" id="student_roll" name="student_roll" placeholder="e.g., E25CSEU0104" required>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="student_name">Student Name</label>
+        <input type="text" id="student_name" name="student_name" placeholder="Your Name" required>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="mess_hall_id">Mess Hall</label>
+        <select id="mess_hall_id" name="mess_hall_id" required>
+          {% for h in mess_halls %}
+          <option value="{{ h.id }}">{{ h.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-grid" style="margin-bottom:10px;">
+        <div class="field">
+          <label for="opt_out_date">Date</label>
+          <input type="date" id="opt_out_date" name="opt_out_date" value="{{ target_date }}" required>
+        </div>
+        <div class="field">
+          <label for="meal_slot">Meal</label>
+          <select id="meal_slot" name="meal_slot" required>
+            {% for s in meal_slots %}
+            <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label for="reason">Reason</label>
+        <select id="reason" name="reason">
+          <option value="Going Home">Going Home</option>
+          <option value="Eating Out">Eating Out</option>
+          <option value="Skipping Meal">Skipping Meal</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-red">Submit Opt-Out</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Expected Diners ({{ target_date }})</h2>
+    <form method="get" action="{{ url_for('opt_out_page') }}" class="filter-row" style="margin-bottom:12px;">
+      <div class="field">
+        <label for="date">Check Date</label>
+        <input type="date" id="date" name="date" value="{{ target_date }}">
+      </div>
+      <button type="submit" class="btn btn-primary">Check</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mess</th>
+            <th>Meal</th>
+            <th>Opt-Outs</th>
+            <th>Expected</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in summary %}
+          <tr>
+            <td><strong>{{ row.mess_hall_code }}</strong></td>
+            <td>{{ row.meal_slot }}</td>
+            <td><span class="badge {% if row.opt_outs > 0 %}badge-ok{% else %}badge-blue{% endif %}">-{{ row.opt_outs }}</span></td>
+            <td><strong>{{ row.expected_diners }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Recent Opt-Outs</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Roll No.</th>
+          <th>Student</th>
+          <th>Mess</th>
+          <th>Date</th>
+          <th>Meal</th>
+          <th>Reason</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in opt_outs %}
+        <tr>
+          <td><strong>{{ o.student_roll }}</strong></td>
+          <td>{{ o.student_name }}</td>
+          <td><span class="badge badge-blue">{{ o.mess_hall_code }}</span></td>
+          <td>{{ o.opt_out_date }}</td>
+          <td>{{ o.meal_slot }}</td>
+          <td>{{ o.reason }}</td>
+          <td>
+            <form method="post" action="{{ url_for('delete_opt_out_page', opt_id=o.id) }}" style="margin:0;">
+              <button type="submit" class="btn btn-del">Cancel</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No opt-outs yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

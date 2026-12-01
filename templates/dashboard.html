@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+{% block title %}Home · Bennett Mess Tracker{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Gobble Mess Wastage Board</h1>
+    <p>Track food cooked, wasted, and money lost across Ground &amp; First Floor.</p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="{{ url_for('api_export_csv') }}" class="btn btn-light">📥 CSV</a>
+    <a href="{{ url_for('api_export_txt', days=selected_days) }}" class="btn btn-light">📄 TXT Report</a>
+    <a href="{{ url_for('plan_page') }}" class="btn btn-primary">📋 Cooking Plan</a>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="{{ url_for('dashboard_page') }}" class="filter-row">
+    <div class="field">
+      <label for="days">Days</label>
+      <select id="days" name="days">
+        <option value="7" {% if selected_days == 7 %}selected{% endif %}>Last 7 Days</option>
+        <option value="14" {% if selected_days == 14 %}selected{% endif %}>Last 14 Days</option>
+        <option value="28" {% if selected_days == 28 %}selected{% endif %}>Last 28 Days (Demo)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="mess_hall_id">Mess Hall</label>
+      <select id="mess_hall_id" name="mess_hall_id">
+        <option value="">All Mess Halls</option>
+        {% for h in mess_halls %}
+        <option value="{{ h.id }}" {% if selected_hall == h.id %}selected{% endif %}>{{ h.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="meal_slot">Meal</label>
+      <select id="meal_slot" name="meal_slot">
+        <option value="All">All Meals</option>
+        {% for s in meal_slots %}
+        <option value="{{ s }}" {% if selected_slot == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('dashboard_page') }}" class="btn btn-light">Reset</a>
+  </form>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-box c-sky">
+    <div class="stat-label">🍳 Total Cooked</div>
+    <div class="stat-num">{{ summary.kpis.cooked_kg }} kg</div>
+  </div>
+  <div class="stat-box c-coral">
+    <div class="stat-label">🗑️ Total Wasted</div>
+    <div class="stat-num">{{ summary.kpis.wasted_kg }} kg</div>
+  </div>
+  <div class="stat-box c-yellow">
+    <div class="stat-label">📊 Waste %</div>
+    <div class="stat-num">{{ summary.kpis.waste_pct }}%</div>
+  </div>
+  <div class="stat-box c-mint">
+    <div class="stat-label">💸 Est. Loss</div>
+    <div class="stat-num">₹{{ summary.kpis.money_lost | indian }}</div>
+  </div>
+</div>
+
+<div class="note-box">
+  <img src="{{ url_for('static', filename='img/chai_pixel.gif') }}" alt="Steaming Chai Pixel Sticker">
+  <div>
+    <strong>Mess Tip:</strong> {{ summary.tip }}
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2>📅 Daily Cooked vs. Wasted (kg)</h2>
+    <div class="legend-row">
+      <span><span class="legend-dot" style="background:#3b82f6;"></span>Cooked</span>
+      <span><span class="legend-dot" style="background:#f43f5e;"></span>Wasted</span>
+    </div>
+    <div class="chart-box">
+      <canvas id="dailyBarChart"></canvas>
+      <div id="barTip" class="chart-tip"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🥧 Waste Share by Meal</h2>
+    <div class="legend-row" id="donutLegend"></div>
+    <div class="chart-box">
+      <canvas id="mealDonutChart"></canvas>
+      <div id="donutTip" class="chart-tip"></div>
+    </div>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2>🏢 Gobble Floor Breakdown</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mess Hall</th>
+            <th>Cooked</th>
+            <th>Wasted</th>
+            <th>Waste %</th>
+            <th>Est. Loss</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in summary.by_hall %}
+          <tr>
+            <td><strong>{{ h.name }}</strong> ({{ h.code }})</td>
+            <td>{{ h.cooked_kg }} kg</td>
+            <td>{{ h.wasted_kg }} kg</td>
+            <td>
+              <span class="badge {% if h.waste_pct >= 18 %}badge-bad{% else %}badge-ok{% endif %}">{{ h.waste_pct }}%</span>
+            </td>
+            <td>₹{{ h.money_lost | indian }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📆 Weekday Waste Pattern</h2>
+    {% for w in summary.by_weekday %}
+    <div class="bar-item">
+      <div class="bar-top">
+        <strong>{{ w.full_name }} {% if w.is_weekend %}<span class="badge badge-bad">Weekend</span>{% endif %}</strong>
+        <span>{{ w.wasted_kg }} kg ({{ w.waste_pct }}%)</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill {% if w.is_weekend or w.waste_pct >= 22 %}high{% endif %}" style="width: {{ [w.waste_pct * 2.2, 100] | min }}%;"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2>🍽️ Waste by Meal</h2>
+    {% for s in summary.by_slot %}
+    <div class="bar-item">
+      <div class="bar-top">
+        <strong>{{ s.meal_slot }}</strong>
+        <span>{{ s.wasted_kg }} / {{ s.cooked_kg }} kg ({{ s.waste_pct }}%)</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill {% if s.waste_pct >= 12 %}high{% endif %}" style="width: {{ [s.waste_pct * 4, 100] | min }}%;"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>🍲 Most Wasted Dishes</h2>
+    {% for d in summary.top_dishes %}
+    <div class="bar-item">
+      <div class="bar-top">
+        <strong>{{ d.name }}</strong>
+        <span>{{ d.wasted_kg }} kg ({{ d.waste_pct }}%)</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill {% if d.waste_pct >= 12 %}high{% endif %}" style="width: {{ [d.waste_pct * 4, 100] | min }}%;"></div>
+      </div>
+    </div>
+    {% else %}
+    <p>No dishes logged yet.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+    <h2 style="margin:0;">📝 Recent Waste Logs</h2>
+    <input type="search" id="tableSearch" placeholder="Search dish or reason..." style="min-width:210px;" aria-label="Search recent logs">
+  </div>
+  <div class="table-wrap">
+    <table id="logsTable">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Mess</th>
+          <th>Meal</th>
+          <th>Dish</th>
+          <th>Cooked</th>
+          <th>Wasted</th>
+          <th>Waste %</th>
+          <th>Loss</th>
+          <th>Reason</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in summary.recent_logs %}
+        <tr>
+          <td>{{ r.log_date }}</td>
+          <td><span class="badge badge-blue">{{ r.mess_hall_code }}</span></td>
+          <td>{{ r.meal_slot }}</td>
+          <td><strong>{{ r.dish_name }}</strong></td>
+          <td>{{ r.cooked_kg }} kg</td>
+          <td>{{ r.wasted_kg }} kg</td>
+          <td>
+            <span class="badge {% if r.waste_pct >= 14 %}badge-bad{% elif r.waste_pct >= 9 %}badge-warn{% else %}badge-ok{% endif %}">
+              {{ r.waste_pct }}%
+            </span>
+          </td>
+          <td>₹{{ r.money_lost | indian }}</td>
+          <td>{{ r.reason }}</td>
+          <td>
+            <form method="post" action="{{ url_for('delete_log_page', log_id=r.id) }}" style="margin:0;">
+              <button type="submit" class="btn btn-del">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10">No logs found for this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const dailyTrend = {{ summary.daily_trend | tojson }};
+  const slotData = {{ summary.by_slot | tojson }};
+
+  document.getElementById("tableSearch").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll("#logsTable tbody tr").forEach((tr) => {
+      tr.style.display = tr.textContent.toLowerCase().includes(q) ? "" : "none";
+    });
+  });
+
+  function drawDailyBarChart() {
+    const canvas = document.getElementById("dailyBarChart");
+    const tip = document.getElementById("barTip");
+    if (!canvas) return;
+    const w = canvas.parentElement.clientWidth || 440;
+    const h = canvas.parentElement.clientHeight || 225;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const textCol = isDark ? "#d4d4d8" : "#57534e";
+    const gridCol = isDark ? "#3f3f46" : "#e7e5e4";
+
+    if (!dailyTrend.length) {
+      ctx.fillStyle = textCol;
+      ctx.font = "13px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("No daily data for selected filter", w / 2, h / 2);
+      return;
+    }
+
+    const pad = { top: 16, right: 10, bottom: 26, left: 40 };
+    const pw = w - pad.left - pad.right;
+    const ph = h - pad.top - pad.bottom;
+    const maxVal = Math.max(...dailyTrend.map((d) => d.cooked_kg), 100);
+    const yMax = Math.ceil(maxVal / 100) * 100;
+
+    ctx.strokeStyle = gridCol;
+    ctx.fillStyle = textCol;
+    ctx.font = "11px Trebuchet MS, sans-serif";
+    ctx.textAlign = "right";
+    for (let i = 0; i <= 4; i++) {
+      const val = (yMax / 4) * i;
+      const y = pad.top + ph - (val / yMax) * ph;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(pad.left + pw, y);
+      ctx.stroke();
+      ctx.fillText(Math.round(val), pad.left - 6, y + 4);
+    }
+
+    const step = pw / dailyTrend.length;
+    const barW = Math.max(8, Math.min(20, step * 0.34));
+    const hits = [];
+
+    dailyTrend.forEach((d, idx) => {
+      const cx = pad.left + idx * step + step / 2;
+      const cookedH = (d.cooked_kg / yMax) * ph;
+      const wastedH = (d.wasted_kg / yMax) * ph;
+
+      ctx.fillStyle = "#3b82f6";
+      ctx.fillRect(cx - barW - 1, pad.top + ph - cookedH, barW, cookedH);
+
+      ctx.fillStyle = "#f43f5e";
+      ctx.fillRect(cx + 1, pad.top + ph - wastedH, barW, wastedH);
+
+      if (dailyTrend.length <= 10 || idx % 2 === 0) {
+        ctx.fillStyle = textCol;
+        ctx.textAlign = "center";
+        ctx.fillText(d.label, cx, h - 7);
+      }
+      hits.push({ x0: cx - step / 2, x1: cx + step / 2, d });
+    });
+
+    canvas.onmousemove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const hit = hits.find((item) => mx >= item.x0 && mx <= item.x1);
+      if (!hit) { tip.style.display = "none"; return; }
+      const d = hit.d;
+      const pct = d.cooked_kg > 0 ? ((d.wasted_kg / d.cooked_kg) * 100).toFixed(1) : "0.0";
+      tip.innerHTML = `<strong>${d.date}</strong><br>Cooked: ${d.cooked_kg} kg<br>Wasted: ${d.wasted_kg} kg (${pct}%)`;
+      tip.style.display = "block";
+      tip.style.left = `${Math.min(w - 145, Math.max(8, mx + 10))}px`;
+      tip.style.top = "10px";
+    };
+    canvas.onmouseleave = () => { tip.style.display = "none"; };
+  }
+
+  function drawMealDonutChart() {
+    const canvas = document.getElementById("mealDonutChart");
+    const legendEl = document.getElementById("donutLegend");
+    const tip = document.getElementById("donutTip");
+    if (!canvas) return;
+    const w = canvas.parentElement.clientWidth || 440;
+    const h = canvas.parentElement.clientHeight || 225;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const holeCol = isDark ? "#27272a" : "#ffffff";
+    const textCol = isDark ? "#fafaf9" : "#1c1917";
+    const subCol = isDark ? "#d4d4d8" : "#57534e";
+
+    const colors = ["#3b82f6", "#f43f5e", "#facc15", "#14b8a6"];
+    const total = slotData.reduce((acc, s) => acc + s.wasted_kg, 0);
+
+    if (legendEl) {
+      legendEl.innerHTML = slotData.map((s, i) => {
+        const pct = total > 0 ? Math.round((s.wasted_kg / total) * 100) : 0;
+        return `<span><span class="legend-dot" style="background:${colors[i % colors.length]};"></span>${s.meal_slot} (${pct}%)</span>`;
+      }).join("");
+    }
+
+    if (total <= 0) {
+      ctx.fillStyle = subCol;
+      ctx.font = "13px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("No waste data yet", w / 2, h / 2);
+      return;
+    }
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) * 0.38;
+    let start = -Math.PI / 2;
+    const slices = [];
+
+    slotData.forEach((s, i) => {
+      const span = (s.wasted_kg / total) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, start, start + span);
+      ctx.closePath();
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fill();
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      slices.push({ start, end: start + span, s });
+      start += span;
+    });
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.56, 0, Math.PI * 2);
+    ctx.fillStyle = holeCol;
+    ctx.fill();
+    ctx.strokeStyle = "#1c1917";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = textCol;
+    ctx.font = "800 15px Trebuchet MS, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${total.toFixed(1)} kg`, cx, cy + 2);
+    ctx.fillStyle = subCol;
+    ctx.font = "11px Trebuchet MS, sans-serif";
+    ctx.fillText("Total Wasted", cx, cy + 18);
+
+    canvas.onmousemove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const dx = e.clientX - rect.left - cx;
+      const dy = e.clientY - rect.top - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < radius * 0.56 || dist > radius) { tip.style.display = "none"; return; }
+      let ang = Math.atan2(dy, dx);
+      if (ang < -Math.PI / 2) ang += Math.PI * 2;
+      const hit = slices.find((sl) => ang >= sl.start && ang <= sl.end);
+      if (!hit) { tip.style.display = "none"; return; }
+      const pct = ((hit.s.wasted_kg / total) * 100).toFixed(1);
+      tip.innerHTML = `<strong>${hit.s.meal_slot}</strong><br>${hit.s.wasted_kg} kg (${pct}%)`;
+      tip.style.display = "block";
+      tip.style.left = `${Math.min(w - 145, Math.max(8, e.clientX - rect.left + 10))}px`;
+      tip.style.top = `${Math.max(8, e.clientY - rect.top - 22)}px`;
+    };
+    canvas.onmouseleave = () => { tip.style.display = "none"; };
+  }
+
+  drawDailyBarChart();
+  drawMealDonutChart();
+  window.addEventListener("resize", () => {
+    drawDailyBarChart();
+    drawMealDonutChart();
+  });
+</script>
+{% endblock %}

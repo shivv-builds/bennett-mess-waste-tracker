@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Add Waste Log · Smart Mess Planner{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Add Daily Waste Log</h1>
+    <p>Enter food cooked (kg), food eaten (kg), and cost per kg. Waste is calculated automatically.</p>
+  </div>
+  <a href="{{ url_for('dashboard_page') }}" class="btn btn-light">Back to Home</a>
+</div>
+
+<div class="card">
+  {% if error %}
+  <div class="error-box">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('log_page') }}">
+    <div class="form-grid">
+      <div class="field">
+        <label for="log_date">Date</label>
+        <input type="date" id="log_date" name="log_date" value="{{ today }}" required>
+      </div>
+      <div class="field">
+        <label for="mess_hall_id">Mess Hall</label>
+        <select id="mess_hall_id" name="mess_hall_id" required>
+          {% for h in mess_halls %}
+          <option value="{{ h.id }}">{{ h.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="meal_slot">Meal</label>
+        <select id="meal_slot" name="meal_slot" required>
+          {% for s in meal_slots %}
+          <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="menu_item_id">Food Item</label>
+        <select id="menu_item_id" name="menu_item_id" required></select>
+      </div>
+      <div class="field">
+        <label for="cooked_kg">Quantity Cooked (kg)</label>
+        <input type="number" id="cooked_kg" name="cooked_kg" step="0.1" min="0.5" value="180" required>
+      </div>
+      <div class="field">
+        <label for="eaten_kg">Quantity Eaten (kg)</label>
+        <input type="number" id="eaten_kg" name="eaten_kg" step="0.1" min="0" value="155" required>
+      </div>
+      <div class="field">
+        <label for="cost_per_kg">Cost per kg (₹)</label>
+        <input type="number" id="cost_per_kg" name="cost_per_kg" step="1" min="1" value="90" required>
+      </div>
+      <div class="field">
+        <label for="reason">Main Reason</label>
+        <select id="reason" name="reason">
+          <option value="Normal Leftover">Normal Leftover</option>
+          <option value="Fixed Batch Overcooked">Fixed Batch Overcooked</option>
+          <option value="Weekend Out-pass">Weekend Out-pass</option>
+          <option value="Low Student Turnout">Low Student Turnout</option>
+          <option value="Taste / Spice Feedback">Taste / Spice Feedback</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="note-box" style="margin-top:14px; margin-bottom:14px;">
+      <div>
+        Calculated Waste: <strong id="calcWaste">25.0 kg</strong> (<strong id="calcPct">13.9%</strong>) · Est. Loss: <strong id="calcLoss">₹2,250</strong>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save Waste Log</button>
+  </form>
+</div>
+
+<script>
+  const allItems = {{ menu_items | tojson }};
+  const slotSelect = document.getElementById("meal_slot");
+  const itemSelect = document.getElementById("menu_item_id");
+  const cookedEl = document.getElementById("cooked_kg");
+  const eatenEl = document.getElementById("eaten_kg");
+  const costEl = document.getElementById("cost_per_kg");
+
+  function updateDishes() {
+    const slot = slotSelect.value;
+    const filtered = allItems.filter((item) => item.meal_slot === slot);
+    const list = filtered.length ? filtered : allItems;
+    itemSelect.innerHTML = list.map((i) => `<option value="${i.id}" data-cost="${i.cost_per_kg}">${i.name}</option>`).join("");
+    syncCost();
+  }
+
+  function syncCost() {
+    const opt = itemSelect.options[itemSelect.selectedIndex];
+    if (opt && opt.dataset.cost) costEl.value = opt.dataset.cost;
+    updatePreview();
+  }
+
+  function updatePreview() {
+    const cooked = Number(cookedEl.value || 0);
+    const eaten = Number(eatenEl.value || 0);
+    const cost = Number(costEl.value || 0);
+    const waste = Math.max(0, cooked - eaten);
+    const pct = cooked > 0 ? (waste / cooked) * 100 : 0;
+    document.getElementById("calcWaste").textContent = `${waste.toFixed(1)} kg`;
+    document.getElementById("calcPct").textContent = `${pct.toFixed(1)}%`;
+    document.getElementById("calcLoss").textContent = `₹${Math.round(waste * cost).toLocaleString("en-IN")}`;
+  }
+
+  slotSelect.addEventListener("change", updateDishes);
+  itemSelect.addEventListener("change", syncCost);
+  [cookedEl, eatenEl, costEl].forEach((el) => el.addEventListener("input", updatePreview));
+  updateDishes();
+</script>
+{% endblock %}
